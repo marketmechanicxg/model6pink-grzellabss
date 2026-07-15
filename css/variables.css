@@ -42,4 +42,19 @@
   --pad-y:     clamp(64px, 13vh, 160px);
   --max-w:     1440px;
   --nav-h:     clamp(64px, 9vh, 92px);
+
+  /* Device safe areas (notch / Dynamic Island / rounded corners / home
+     indicator). `env()` resolves to 0px on devices without one, so these
+     are safe to use unconditionally everywhere. Only the nav-bar handled
+     this before; every other edge-to-edge element (sections, hero,
+     footer, the mobile gallery strip) now adds these on top of the
+     normal padding instead of ignoring them — the real fix for
+     "components touching the notch/rounded edge" in landscape, rather
+     than nudging individual elements by trial and error. */
+  --safe-t:    env(safe-area-inset-top, 0px);
+  --safe-r:    env(safe-area-inset-right, 0px);
+  --safe-b:    env(safe-area-inset-bottom, 0px);
+  --safe-l:    env(safe-area-inset-left, 0px);
+  --pad-x-l:   calc(var(--pad-x) + var(--safe-l));
+  --pad-x-r:   calc(var(--pad-x) + var(--safe-r));
 }

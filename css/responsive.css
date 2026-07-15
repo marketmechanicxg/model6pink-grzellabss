@@ -45,7 +45,14 @@
      layouts don't survive narrow viewports without overflow bugs */
   .press-field{
     height:auto; display:flex; gap:20px; overflow-x:auto; scroll-snap-type:x mandatory;
-    padding: 10px 6px 26px; margin-left:calc(-1 * var(--pad-x)); margin-right:calc(-1 * var(--pad-x)); padding-left:var(--pad-x); padding-right:var(--pad-x);
+    padding-top:10px; padding-bottom:26px;
+    /* bleed out to the true screen edge (cancelling the section's own
+       safe-area-aware side padding) then reintroduce it as the strip's
+       own scroll padding, so the first/last card's resting position
+       still clears the notch/rounded corner in landscape instead of
+       sitting flush against it */
+    margin-left:calc(-1 * var(--pad-x-l)); margin-right:calc(-1 * var(--pad-x-r));
+    padding-left:var(--pad-x-l); padding-right:var(--pad-x-r);
     -webkit-overflow-scrolling:touch;
   }
   .press-card{

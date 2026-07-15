@@ -7,7 +7,7 @@
      exact offset that makes the content's optical center land in the
      middle of the space actually visible below the fixed nav, instead
      of the true geometric center of the full (nav-covered) viewport */
-  padding: calc(var(--nav-h) + env(safe-area-inset-top, 0px)) var(--pad-x) 0; overflow:hidden;
+  padding: calc(var(--nav-h) + var(--safe-t)) var(--pad-x-r) 0 var(--pad-x-l); overflow:hidden;
   text-align:center;
 }
 .hero-content{
@@ -50,7 +50,7 @@
 .hero-cta:hover .cta-txt{ color:var(--rose-bright); }
 
 .scroll-cue{
-  position:absolute; right:var(--pad-x); bottom:clamp(20px,7vh,56px); z-index:2;
+  position:absolute; right:var(--pad-x-r); bottom:calc(clamp(20px,7vh,56px) + var(--safe-b)); z-index:2;
   writing-mode: vertical-rl; font-size:.64rem; letter-spacing:.3em; text-transform:uppercase; color:var(--ivory-dim);
   display:flex; align-items:center; gap:14px; opacity:.8;
 }

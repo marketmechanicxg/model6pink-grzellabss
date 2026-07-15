@@ -68,8 +68,12 @@ function runIntro(){
       try { stopFlowerLoop(); } catch (e){ /* ignore */ }
     }
 
-    // Release the page and start the hero's own fade-in right away,
-    // underneath the still-visible (but now fading) overlay.
+    // Release the page. The hero's own fade-in was already started
+    // earlier, in sync with the backdrop clearing (see beginFlowers'
+    // 'opening' callback) — these two calls are just the safety net for
+    // the rare path where that never ran (e.g. beginFlowers threw, or
+    // there's no PIN screen in the markup at all); both are idempotent,
+    // so calling them again here never doubles up the animation.
     document.body.classList.remove('intro-active');
     if (heroContent) heroContent.classList.add('reveal');
     try {
@@ -275,7 +279,22 @@ function runIntro(){
       // of the flowers' own physics — scheduling them on a fixed
       // clock keeps the sequence's total runtime guaranteed even if
       // the canvas or its particles misbehave.
-      setTimeout(() => { overlay.classList.add('opening'); }, HOME_DELAY_MS);
+      setTimeout(() => {
+        overlay.classList.add('opening');
+        // Start the homepage's own crossfade (hero name/text) at the exact
+        // same moment the backdrop begins clearing, instead of holding it
+        // back until finish() (which used to fire ~2.6s after the backdrop
+        // had already gone fully transparent). That gap was the "dead
+        // zone" that made the handoff read as disconnected: the garden
+        // background would already be visible through the falling flowers,
+        // but the hero name/copy stayed invisible until the very end. Now
+        // both ease in on the same clock, so the homepage genuinely
+        // "appears gradually behind the flowers" as one continuous motion.
+        // Scroll stays locked and the overlay itself isn't removed until
+        // finish() — only the content crossfade moves earlier.
+        if (heroContent) heroContent.classList.add('reveal');
+        playHeroBloomOnce();
+      }, HOME_DELAY_MS);
       setTimeout(() => { if (introGlow) introGlow.classList.add('show'); }, Math.max(0, CAPTION_MS - 700));
       setTimeout(() => { if (revealText) revealText.classList.add('show'); }, CAPTION_MS);
       setTimeout(() => { finish(); }, MAX_MS);
