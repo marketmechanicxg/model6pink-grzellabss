@@ -66,6 +66,7 @@
     if (finished) return;
     finished = true;
     if (failSafeTimer) clearTimeout(failSafeTimer);
+    document.documentElement.classList.remove('pin-locked');
     document.body.classList.remove('pin-locked');
     try { if (gate && gate.parentNode) gate.remove(); } catch (e){ /* already gone */ }
     try { if (veil && veil.parentNode) veil.remove(); } catch (e){ /* already gone */ }
@@ -155,24 +156,6 @@
     }
   });
 
-HEAD
-
-  // On mobile, opening the keyboard shrinks the visible viewport.
-  // Whenever that happens (or on focus, before the resize even
-  // fires on some browsers), nudge the card back into view so the
-  // submit button is never left sitting behind the keyboard.
-  function keepCardVisible(){
-    try { card.scrollIntoView({ block:'center', behavior: reduced ? 'auto' : 'smooth' }); }
-    catch (e){ /* non-fatal — the gate is scrollable by hand either way */ }
-  }
-  input.addEventListener('focus', () => setTimeout(keepCardVisible, 80));
-  if (window.visualViewport){
-    window.visualViewport.addEventListener('resize', () => {
-      if (document.activeElement === input) keepCardVisible();
-    });
-  }
-
- ad7b5f7 (update)
   function attemptUnlock(){
     if (finished) return;
     const val = input.value.replace(/\D/g, '');
@@ -195,16 +178,32 @@ HEAD
       if (typeof window.__startBackgroundMusic === 'function') window.__startBackgroundMusic();
     } catch (e){ console.warn('[pin-intro] music start failed — non-fatal.', e); }
 
-    // However the reveal below behaves, the visitor must never wait
-    // more than this long for control of the page. The scripted
-    // sequence finishes on its own at ~5.3s; this is a hard ceiling
-    // well past that, covering a backgrounded tab or a missed event.
-    failSafeTimer = setTimeout(finish, 9000);
-
-    // A brief success pulse plays on the card first (~500ms) before
-    // the gate itself starts leaving, so "correct PIN" reads as its
-    // own small moment rather than an instant cut to the next scene.
+    // A brief success pulse plays on the card first before the gate
+    // itself starts leaving, so "correct PIN" reads as its own small
+    // moment rather than an instant cut to the next scene.
     const gateLeaveDelay = reduced ? 80 : 500;
+
+    // ---- timing design ----------------------------------------------
+    // The flowers get an uninterrupted solo moment first (homepage
+    // fully hidden, not just visually underneath), and the homepage
+    // only ever crossfades in DURING the flowers' own fade-out — one
+    // merged dissolve, not two separately-timed events landing at
+    // different moments. That's what makes "homepage becomes visible
+    // only once the flower transition is almost finished" true, and
+    // what removes the previous abrupt double-exposure (homepage
+    // fully visible for ~2s *underneath* still fully-opaque flowers,
+    // well before they'd even begun to fade).
+    const captionDelay    = reduced ? 60  : 900;   // caption fades in mid-shower
+    const soloHold         = reduced ? 220 : 3200;  // flowers-only, homepage fully hidden
+    const revealMs          = reduced ? 320 : 1800;  // the one synchronized crossfade
+    const homeRevealDelay   = soloHold;               // crossfade starts once the solo hold ends
+    const finishAt           = gateLeaveDelay + homeRevealDelay + revealMs + 350;
+
+    // However the reveal above behaves, the visitor must never wait
+    // more than this for control of the page — a hard ceiling well
+    // past the scripted sequence, covering a backgrounded tab or a
+    // missed transition event.
+    failSafeTimer = setTimeout(finish, finishAt + 3500);
 
     setTimeout(() => {
       gate.classList.add('leaving');
@@ -218,28 +217,37 @@ HEAD
       }
     }, gateLeaveDelay);
 
-    setTimeout(() => { if (textEl) textEl.classList.add('on'); }, gateLeaveDelay + 350);
+    setTimeout(() => { if (textEl) textEl.classList.add('on'); }, gateLeaveDelay + captionDelay);
 
-    // homepage gradually revealed behind the falling flowers — a
-    // soft blur+fade crossfade (see .hero-content in hero.css),
-    // never a hard swap, so the two scenes visibly overlap instead
-    // of one abruptly replacing the other.
+    // The one synchronized crossfade: the flower veil fades OUT and the
+    // homepage fades IN over the exact same duration, started at the
+    // exact same moment, so they visibly dissolve into one another
+    // instead of the homepage snapping into view mid-shower. Setting
+    // both transition-durations from the same variable (rather than
+    // trusting separately-authored CSS durations to happen to match)
+    // is what actually guarantees they finish together.
     setTimeout(() => {
-      if (veilDark) veilDark.classList.add('cleared');
-      if (heroContent) heroContent.classList.add('reveal');
+      if (textEl) textEl.classList.remove('on');
+
+      if (heroContent){
+        heroContent.style.transitionDuration = revealMs + 'ms';
+        heroContent.classList.add('reveal');
+      }
+      if (veilDark){
+        veilDark.style.transitionDuration = revealMs + 'ms';
+        veilDark.classList.add('cleared');
+      }
+      if (veil){
+        veil.style.transitionDuration = revealMs + 'ms';
+        veil.classList.add('fading');
+      }
+
       try { if (typeof playHeroBloom === 'function') playHeroBloom(); } catch (e){ console.warn('[pin-intro] playHeroBloom failed — non-fatal.', e); }
       try { if (typeof initScrollFX === 'function') initScrollFX(); } catch (e){ console.warn('[pin-intro] initScrollFX failed — non-fatal.', e); }
       try { if (window.lenis && typeof window.lenis.start === 'function') window.lenis.start(); } catch (e){ console.warn('[pin-intro] lenis.start() failed.', e); }
-    }, gateLeaveDelay + 1900);
+    }, gateLeaveDelay + homeRevealDelay);
 
-    // flowers slowly disappear while the homepage stays fully
-    // interactive underneath (it already unlocked above)
-    setTimeout(() => {
-      if (textEl) textEl.classList.remove('on');
-      if (veil) veil.classList.add('fading');
-    }, gateLeaveDelay + 4000);
-
-    setTimeout(finish, gateLeaveDelay + 4900);
+    setTimeout(finish, finishAt);
   }
 
   function spawnFlowers(){

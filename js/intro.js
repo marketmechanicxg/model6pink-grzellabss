@@ -50,16 +50,6 @@ function runIntro(){
   // The one path back to a usable page. Safe to call more than once
   // (natural completion, the fail-safe timeout, and a caught error
   // can all reach here) and safe even if setup never got far.
-  //
-  // This used to call overlay.remove() immediately — an instant,
-  // synchronous removal that could cut away a canvas full of
-  // mid-fall flowers in a single frame, which read as an abrupt cut
-  // no matter how smooth everything before it was. Now the overlay
-  // fades out as a whole (see .intro.leaving in css/intro.css) and is
-  // only removed once that transition has actually finished, while
-  // the hero content's own reveal (below) starts at the same moment
-  // — a real crossfade instead of a hard handoff.
-  const OVERLAY_FADE_MS = 900;
   function finish(){
     if (finished) return;
     finished = true;
@@ -67,13 +57,7 @@ function runIntro(){
     if (typeof stopFlowerLoop === 'function'){
       try { stopFlowerLoop(); } catch (e){ /* ignore */ }
     }
-
-    // Release the page. The hero's own fade-in was already started
-    // earlier, in sync with the backdrop clearing (see beginFlowers'
-    // 'opening' callback) — these two calls are just the safety net for
-    // the rare path where that never ran (e.g. beginFlowers threw, or
-    // there's no PIN screen in the markup at all); both are idempotent,
-    // so calling them again here never doubles up the animation.
+    try { overlay.remove(); } catch (e){ /* already gone */ }
     document.body.classList.remove('intro-active');
     if (heroContent) heroContent.classList.add('reveal');
     try {
@@ -83,16 +67,6 @@ function runIntro(){
     try {
       if (typeof initScrollFX === 'function') initScrollFX();
     } catch (e){ console.warn('[intro] initScrollFX failed — scroll-linked reveals will be skipped, page stays fully usable.', e); }
-
-    // Now fade the overlay out on top of that, and remove it only
-    // once the fade has actually had time to play.
-    try {
-      overlay.style.pointerEvents = 'none';
-      overlay.classList.add('leaving');
-    } catch (e){ /* ignore — the timeout-based removal below still runs */ }
-    setTimeout(() => {
-      try { overlay.remove(); } catch (e){ /* already gone */ }
-    }, OVERLAY_FADE_MS);
   }
 
   function playHeroBloomOnce(){
@@ -205,23 +179,11 @@ function runIntro(){
     renderDots();
   }
 
-  function unlockAudioGesture(){
-    try { if (typeof window.__primeAudioUnlock === 'function') window.__primeAudioUnlock(); }
-    catch (e){ console.warn('[intro] audio unlock/retry failed — non-fatal.', e); }
-  }
-
   if (pinPad){
     // A single delegated listener covers every key, mouse or touch —
     // browsers already synthesize `click` from a tap, so no separate
     // touchend handler is needed here.
     pinPad.addEventListener('click', (e) => {
-      // Every tap is a trusted gesture and a chance to (re)unlock
-      // audio — cheap and idempotent once already unlocked, and it's
-      // also how a previously-rejected start gets retried (see
-      // __primeAudioUnlock in js/music-player.js). Runs before the
-      // `locked` early-return so it still fires on stray taps after
-      // the code's already been accepted.
-      unlockAudioGesture();
       if (locked) return;
       const key = e.target.closest('.pin-key');
       if (!key) return;
@@ -232,8 +194,8 @@ function runIntro(){
   }
   function onKeydown(e){
     if (locked) return;
-    if (/^[0-9]$/.test(e.key)){ unlockAudioGesture(); pushDigit(e.key); }
-    else if (e.key === 'Backspace'){ unlockAudioGesture(); backspace(); }
+    if (/^[0-9]$/.test(e.key)) pushDigit(e.key);
+    else if (e.key === 'Backspace') backspace();
   }
   document.addEventListener('keydown', onKeydown);
 
@@ -279,22 +241,7 @@ function runIntro(){
       // of the flowers' own physics — scheduling them on a fixed
       // clock keeps the sequence's total runtime guaranteed even if
       // the canvas or its particles misbehave.
-      setTimeout(() => {
-        overlay.classList.add('opening');
-        // Start the homepage's own crossfade (hero name/text) at the exact
-        // same moment the backdrop begins clearing, instead of holding it
-        // back until finish() (which used to fire ~2.6s after the backdrop
-        // had already gone fully transparent). That gap was the "dead
-        // zone" that made the handoff read as disconnected: the garden
-        // background would already be visible through the falling flowers,
-        // but the hero name/copy stayed invisible until the very end. Now
-        // both ease in on the same clock, so the homepage genuinely
-        // "appears gradually behind the flowers" as one continuous motion.
-        // Scroll stays locked and the overlay itself isn't removed until
-        // finish() — only the content crossfade moves earlier.
-        if (heroContent) heroContent.classList.add('reveal');
-        playHeroBloomOnce();
-      }, HOME_DELAY_MS);
+      setTimeout(() => { overlay.classList.add('opening'); }, HOME_DELAY_MS);
       setTimeout(() => { if (introGlow) introGlow.classList.add('show'); }, Math.max(0, CAPTION_MS - 700));
       setTimeout(() => { if (revealText) revealText.classList.add('show'); }, CAPTION_MS);
       setTimeout(() => { finish(); }, MAX_MS);
@@ -358,8 +305,16 @@ function runIntro(){
         ? tierName
         : (matchMedia('(max-width:700px)').matches ? 'low' : 'medium');
       const BUDGET = Math.max(8, counts[tier] ?? 36);
-      const SIZE_MIN = FR.sizeMinPx ?? 90;
-      const SIZE_MAX = FR.sizeMaxPx ?? 230;
+      // The 90–230px range in config was tuned looking at a desktop
+      // viewport. On a ~360–430px-wide phone a 230px flower is well
+      // over half the screen width — it stops reading as "flowers
+      // falling over the page" and starts reading as oversized shapes
+      // colliding with the name underneath. Scale the whole range down
+      // by how narrow the viewport actually is, floor included so it
+      // never gets so small the effect disappears.
+      const viewportScale = clamp(innerWidth / 900, 0.42, 1);
+      const SIZE_MIN = (FR.sizeMinPx ?? 90) * viewportScale;
+      const SIZE_MAX = (FR.sizeMaxPx ?? 230) * viewportScale;
 
       // Three depth bands, painted back → front. Back flowers are
       // smaller, slower and softly blurred; front ones are the

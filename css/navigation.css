@@ -54,8 +54,13 @@
 .bloom-toggle{
   display:none; /* shown only under ~900px, see responsive.css — the
   always-visible .nav-links bar is the primary menu on wider screens */
-  width:44px; height:44px; align-items:center; justify-content:center;
+  width:44px; height:44px; min-width:44px; min-height:44px;
+  align-items:center; justify-content:center;
   transition: transform var(--dur-fast) var(--ease-soft);
+  /* a real hit target regardless of the visible icon size, and its
+     own compositor layer so iOS Safari doesn't fold this button's
+     paint into the header's during the index's open/close transition */
+  position:relative; z-index:1; touch-action:manipulation;
 }
 .bloom-toggle:hover{ transform:scale(1.08); }
 .bloom-toggle:active{ transform:scale(.94); }
@@ -64,6 +69,7 @@
   transform-origin: 50px 50px;
   transition: transform .6s var(--ease-lux), fill .4s;
   fill: var(--rose-soft);
+  will-change: transform;
 }
 .bloom-toggle:hover .petal{ fill: var(--rose-bright); }
 .bloom-toggle.open .petal{ transform: rotate(20deg) scale(.7); }
@@ -82,50 +88,30 @@
 
 /* full-screen index — reveal now blooms from the toggle's true
    position (JS sets --reveal-x/--reveal-y) instead of a hard-coded
-   corner, so it stays anchored to the button at every breakpoint.
-
-   Layered on purpose: opacity/visibility is the guaranteed baseline
-   (every browser/engine handles a plain opacity transition, in-app
-   WebViews included), and the clip-path "bloom from the toggle"
-   circle is a progressive enhancement on top for browsers that
-   support it, gated behind @supports. A handful of older/embedded
-   mobile WebViews handle `clip-path` functions that reference CSS
-   custom properties (var(--reveal-x)) inconsistently — with only a
-   clip-path-based reveal, that failure mode looks exactly like "the
-   menu never opens, just the toggle button sits there" (the classic
-   symptom this is fixing), because the panel simply never becomes
-   visible. With the opacity baseline underneath, the menu is always
-   at minimum fully visible and usable even if the bloom shape isn't
-   supported. */
+   corner, so it stays anchored to the button at every breakpoint */
 .garden-index{
   position:fixed; inset:0; z-index:55;
   background: linear-gradient(160deg, var(--bg-plum-2), var(--bg-deep));
   display:flex; align-items:center; justify-content:center;
-  overflow-y:auto; -webkit-overflow-scrolling:touch;
-  opacity:0; visibility:hidden;
-  transition: opacity .5s ease, visibility 0s linear .5s;
+  overflow:hidden; overscroll-behavior:contain;
+  clip-path: circle(2% at var(--reveal-x, 92%) var(--reveal-y, 4%));
+  transition: clip-path .9s var(--ease-lux);
   pointer-events:none;
+  /* WebKit/iOS Safari has a long-standing bug where a clip-path
+     transition on a position:fixed element never repaints unless the
+     element already owns its own compositor layer — without this it
+     can visibly freeze at its 2% starting circle (looking like a
+     stray dot instead of an opening menu) even though the .open class
+     and pointer-events did switch correctly underneath. Promoting the
+     layer up front (rather than only on :hover/.open) is what makes
+     the transition actually paint on every engine, every time. */
+  will-change: clip-path;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
-.garden-index.open{
-  opacity:1; visibility:visible; pointer-events:auto;
-  transition: opacity .5s ease, visibility 0s linear 0s;
-}
-@supports (clip-path: circle(1% at 0 0)){
-  .garden-index{
-    /* clip-path takes over the reveal entirely on capable browsers —
-       start fully visible/opaque per the rule above, then let the
-       shrunk circle do the hiding instead of opacity */
-    opacity:1; visibility:visible;
-    clip-path: circle(2% at var(--reveal-x, 92%) var(--reveal-y, 4%));
-    -webkit-clip-path: circle(2% at var(--reveal-x, 92%) var(--reveal-y, 4%));
-    transition: clip-path .9s var(--ease-lux), -webkit-clip-path .9s var(--ease-lux);
-  }
-  .garden-index.open{
-    clip-path: circle(150% at var(--reveal-x, 92%) var(--reveal-y, 4%));
-    -webkit-clip-path: circle(150% at var(--reveal-x, 92%) var(--reveal-y, 4%));
-    transition: clip-path .9s var(--ease-lux), -webkit-clip-path .9s var(--ease-lux);
-  }
-}
+.garden-index.open{ clip-path: circle(150% at var(--reveal-x, 92%) var(--reveal-y, 4%)); pointer-events:auto; }
 .garden-index-inner{
   width:min(90%,640px); padding: 0 20px;
   display:flex; flex-direction:column; align-items:center; text-align:center;

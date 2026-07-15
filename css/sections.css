@@ -1,11 +1,7 @@
 /* ============================================================
    SHARED SECTION SHELL
 ============================================================ */
-section{
-  position:relative; z-index:1;
-  padding-top: var(--pad-y); padding-bottom: var(--pad-y);
-  padding-left: var(--pad-x-l); padding-right: var(--pad-x-r);
-}
+section{ position:relative; z-index:1; padding: var(--pad-y) var(--pad-x); }
 /* keeps every section's content from stretching thin on ultrawide displays,
    and centers it in the available space instead of pinning it to the left
    edge — margin:auto on both sides, not just the right */
@@ -251,12 +247,7 @@ section{
 /* ============================================================
    FOOTER
 ============================================================ */
-footer{
-  padding-top: clamp(48px,8vh,80px);
-  padding-bottom: calc(clamp(36px,6vh,60px) + var(--safe-b));
-  padding-left: var(--pad-x-l); padding-right: var(--pad-x-r);
-  text-align:center; border-top:1px solid rgba(247,236,227,.08); position:relative; z-index:1;
-}
+footer{ padding: clamp(48px,8vh,80px) var(--pad-x) clamp(36px,6vh,60px); text-align:center; border-top:1px solid rgba(247,236,227,.08); position:relative; z-index:1; }
 footer .mark2{ font-family:var(--script); font-style:italic; font-size:1.35rem; color:var(--ivory); }
 footer p{ margin-top:10px; font-size:.76rem; letter-spacing:.06em; color:var(--ivory-dim); opacity:.7; }
 

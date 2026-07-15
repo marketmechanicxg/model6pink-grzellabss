@@ -39,8 +39,8 @@ function initScrollFX(){
   }
 
   gsap.utils.toArray('.section-head, .note, .player, .dial-row').forEach(el=>{
-    gsap.fromTo(el, {opacity:0, y:44, scale:.985}, {
-      opacity:1, y:0, scale:1, duration:1.05, ease:'power3.out',
+    gsap.fromTo(el, {opacity:0, y:40}, {
+      opacity:1, y:0, duration:.9, ease:'power3.out',
       scrollTrigger:{ trigger: el, start:'top 88%' }
     });
   });

@@ -6,10 +6,9 @@
 .garden-glow{
   position:fixed; inset:-10%; z-index:-2; pointer-events:none;
   background:
-    radial-gradient(38% 34% at 18% 12%, rgba(232,143,163,.18), transparent 60%),
-    radial-gradient(45% 40% at 88% 78%, rgba(217,171,114,.15), transparent 60%),
-    radial-gradient(34% 32% at 70% 15%, rgba(255,159,192,.12), transparent 60%),
-    radial-gradient(40% 36% at 12% 82%, rgba(124,143,104,.07), transparent 62%);
+    radial-gradient(38% 34% at 18% 12%, rgba(232,143,163,.16), transparent 60%),
+    radial-gradient(45% 40% at 88% 78%, rgba(217,171,114,.13), transparent 60%),
+    radial-gradient(30% 30% at 70% 15%, rgba(255,159,192,.10), transparent 60%);
   filter: blur(10px);
   animation: breathe 14s ease-in-out infinite alternate;
   will-change: transform, opacity;
@@ -21,7 +20,7 @@
    near-identical drift, far cheaper every frame it runs. */
 @keyframes breathe{
   0%   { opacity:.75; transform:translate3d(0,0,0)         scale(1);    }
-  100% { opacity:1;   transform:translate3d(1.8%,1.3%,0)   scale(1.05); }
+  100% { opacity:1;   transform:translate3d(1.4%,1%,0)     scale(1.04); }
 }
 /* Low-end / low-tier devices (see js/petals-engine.js — mirrors the
    canvas particle system's own tiering): drop the animation and

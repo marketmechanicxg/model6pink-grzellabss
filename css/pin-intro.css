@@ -23,34 +23,29 @@
 ============================================================ */
 
 /* locked by default, in markup, before any JS runs — released by
-   js/pin-intro.js (or its watchdog) once the visitor is through */
-body.pin-locked{ overflow:hidden; height:100vh; height:100dvh; overscroll-behavior:none; }
+   js/pin-intro.js (or its watchdog) once the visitor is through.
+   Both html AND body need this: iOS Safari's actual scrolling
+   element is <html> (document.scrollingElement), not <body>, so
+   overflow:hidden on body alone still allows elastic rubber-band
+   overscroll of the whole document. That bounce doesn't just feel
+   wrong — it can visibly detach or clip position:fixed content (the
+   PIN card) mid-gesture, which is what reads as "PIN input missing"
+   on a real phone even though the element is present and correctly
+   styled the entire time. */
+html.pin-locked, body.pin-locked{
+  overflow:hidden; height:100vh; height:100dvh; overscroll-behavior:none;
+}
 
 /* ---------------- PIN gate ---------------- */
 .pin-gate{
   position:fixed; inset:0; z-index:300;
   display:flex; align-items:center; justify-content:center;
-  /* "safe" centering: center when it fits, but fall back to
-     start-aligned (never clipped/unreachable) the instant content
-     is taller than the visible area — e.g. once the mobile keyboard
-     opens and shrinks the viewport. Plain `center` above is the
-     fallback for the rare engine that doesn't understand `safe`. */
-  align-items: safe center;
-  padding: var(--pad-x) var(--pad-x) max(var(--pad-x), env(safe-area-inset-bottom, 20px));
+  padding: max(var(--pad-x), env(safe-area-inset-top, 0px)) max(var(--pad-x), env(safe-area-inset-right, 0px)) max(var(--pad-x), env(safe-area-inset-bottom, 0px)) max(var(--pad-x), env(safe-area-inset-left, 0px));
   background: radial-gradient(120% 100% at 50% 45%, #2a1520 0%, #170d13 70%);
   transition: opacity .8s var(--ease-soft), filter .8s var(--ease-soft);
-HEAD
-
-
-  /* NOT overflow:hidden — when the mobile on-screen keyboard opens it
-     shrinks the visible viewport, and a fully clipped/height-locked
-     gate can push the submit button out of reach with no way back to
-     it (that's the "button doesn't show up on mobile" bug). Letting
-     the gate scroll vertically is the safety net: the card can never
-     become permanently unreachable, on any device or keyboard height. */
-  overflow-y:auto; overflow-x:hidden;
-  -webkit-overflow-scrolling:touch;
- ad7b5f7 (update)
+  overflow:hidden;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
 }
 .pin-gate.leaving{ opacity:0; filter:blur(14px); pointer-events:none; }
 
@@ -267,26 +262,6 @@ HEAD
   .pin-card{ padding: 26px 20px 22px; }
 }
 
-<<<<<<< HEAD
-=======
-/* short viewports — small phones, landscape, or once the on-screen
-   keyboard has eaten a big chunk of vertical space. Trims the
-   decorative elements first so the functional part (digits + submit
-   button) stays comfortably reachable without relying on scroll. */
-@media (max-height:640px){
-  .pin-card{ gap:4px; padding-top:18px; padding-bottom:18px; }
-  .pin-mark{ width:38px; height:38px; margin-bottom:2px; }
-  .pin-mark svg{ width:18px; height:18px; }
-  .pin-hint{ display:none; }
-  .pin-form{ gap:12px; }
-}
-@media (max-height:520px){
-  .pin-mark{ display:none; }
-  .pin-eyebrow{ display:none; }
-  .pin-title{ font-size:1.3rem; }
-}
-
->>>>>>> ad7b5f7 (update)
 @media (prefers-reduced-motion: reduce){
   .pin-gate, .pin-card, .pin-mark, .bloom-veil, .bloom-veil-dark, .bloom-text{ animation:none !important; transition-duration:.3s !important; }
   .pin-card.is-error{ transform:none; }

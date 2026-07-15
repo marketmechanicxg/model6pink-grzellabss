@@ -49,7 +49,7 @@
   const FADE_MS    = cfg.fadeMs         || 1000;
   const TARGET_VOL = cfg.targetVolume   != null ? cfg.targetVolume : 0.85;
   const SAVE_MS     = cfg.saveIntervalMs || 4000;
-  const AUTO_START  = cfg.autoStart !== false && !document.getElementById('pinScreen');
+  const AUTO_START  = cfg.autoStart !== false && !document.getElementById('pinGate');
 
   let fadeRAF   = null;
   let scrubbing = false;
@@ -84,11 +84,12 @@
   /* ---------------- fade helper ---------------- */
   function fadeTo(target, ms, onDone){
     cancelAnimationFrame(fadeRAF);
-    if (ms <= 0){ audio.volume = target; if (onDone) onDone(); return; }
+    if (ms <= 0){ audio.volume = Math.min(1, Math.max(0, target)); if (onDone) onDone(); return; }
     const start = audio.volume, delta = target - start, t0 = performance.now();
     (function step(now){
-      const p = Math.min(1, (now - t0) / ms);
-      audio.volume = start + delta * (p * (2 - p)); // ease-out
+      const p = Math.min(1, Math.max(0, (now - t0) / ms));
+      const eased = start + delta * (p * (2 - p)); // ease-out
+      audio.volume = Math.min(1, Math.max(0, eased)); // volume throws outside [0,1] — floating-point drift can land just past either edge
       if (p < 1){ fadeRAF = requestAnimationFrame(step); }
       else if (onDone){ onDone(); }
     })(t0);
@@ -129,71 +130,38 @@
     if (audio.paused) play(); else pause(true);
   });
 
-  /* ---------------- direct start, for js/intro.js ----------------
-     When a PIN gate is present (#pinScreen in the markup), the global
+  /* ---------------- direct start, for js/pin-intro.js ----------------
+     When a PIN gate is present (#pinGate in the markup), the global
      first-interaction auto-start below is disabled on purpose — the
      visitor's first tap lands on the PIN pad, well before the code is
-     actually accepted, and starting *audible* music on that first
-     digit would jump ahead of the reveal.
+     actually accepted, and starting music on that first digit would
+     jump ahead of the reveal. Instead js/pin-intro.js calls this
+     directly, synchronously, the moment the correct PIN is confirmed —
+     which is still happening inside that same trusted click/keydown/
+     input handler, so every browser's autoplay policy still counts it.
 
-     Two separate calls, both exposed for js/intro.js:
-
-     __primeAudioUnlock() — call this synchronously on the very FIRST
-       PIN-screen gesture (first digit tap, backspace tap, or the
-       first keydown), whether or not the code turns out correct. It
-       does a real play() immediately followed by pause(), silent by
-       construction (play() always starts at volume 0 here) — the
-       standard mobile "unlock the <audio> element for this session"
-       trick. This is what satisfies Safari/Chrome/Samsung Internet's
-       requirement that *some* play() happen inside a trusted gesture;
-       it makes no sound and doesn't count as "starting the music".
-
-     __startBackgroundMusic() — call this once the PIN is confirmed
-       correct. If the element was already unlocked by an earlier
-       __primeAudioUnlock() call this session, this succeeds even when
-       invoked slightly outside the original gesture (e.g. from a
-       short setTimeout, as js/intro.js's reveal sequence does) —
-       once a media element has been successfully played from within
-       one trusted gesture, browsers keep allowing programmatic
-       play() on it for the rest of the page's lifetime. If it's
-       still rejected for any reason, `pendingAutoStart` stays true
-       and the *next* PIN-screen gesture (a retry, via
-       __primeAudioUnlock) tries again — so a rejected attempt is
-       never a dead end. */
-  let pendingAutoStart = false;
-
-  window.__primeAudioUnlock = function(){
-    try {
-      audio.volume = 0; // guarantees the unlock round-trip is silent —
-                          // play() resolves asynchronously, so without
-                          // this the element could audibly blip at
-                          // whatever volume was last set before pause() runs
-      const attempt = audio.play();
-      if (attempt && attempt.then){
-        attempt.then(() => {
-          if (!pendingAutoStart) audio.pause(); // stay paused until the real start
-        }).catch(() => { /* still locked this gesture — next one tries again */ });
-      } else {
-        if (!pendingAutoStart) audio.pause();
-      }
-    } catch (e){ /* non-fatal — the real start attempt below still runs */ }
-    // A previous __startBackgroundMusic() call that got rejected left
-    // this flag set — this fresh gesture is a legitimate second
-    // chance to retry it, still inside a trusted handler.
-    if (pendingAutoStart) window.__startBackgroundMusic();
-  };
-
+     If that particular call is still rejected (a stricter engine that
+     doesn't treat this exact event as a trusted gesture), this arms a
+     one-shot fallback so the very next tap, key press, or scroll-
+     initiating touch anywhere on the page retries it — instead of the
+     visitor being left with no music for the rest of the session. */
+  let musicRetryArmed = false;
+  function armMusicRetry(){
+    if (musicRetryArmed || (saved && saved.enabled === false)) return;
+    musicRetryArmed = true;
+    const RETRY_EVENTS = ['pointerdown', 'mousedown', 'touchstart', 'keydown'];
+    function onRetryGesture(e){
+      const targetIsPlayButton = playBtn && e.target && e.target.closest && e.target.closest('#trackPlayBtn');
+      if (targetIsPlayButton || !audio.paused) return;
+      musicRetryArmed = false;
+      RETRY_EVENTS.forEach(ev => document.removeEventListener(ev, onRetryGesture, true));
+      play(armMusicRetry); // still rejected? re-arm again for the next gesture
+    }
+    RETRY_EVENTS.forEach(ev => document.addEventListener(ev, onRetryGesture, { capture:true, passive:true }));
+  }
   window.__startBackgroundMusic = function(){
-    if (!audio.paused){ pendingAutoStart = false; return; }
-    pendingAutoStart = true;
-    play(() => { /* rejected again — stays pending for the next gesture */ });
-    // pendingAutoStart is cleared by the native 'play' event listener
-    // below once playback actually, successfully starts — checking
-    // audio.paused here instead wouldn't work, since play() flips it
-    // to false synchronously regardless of whether the returned
-    // promise goes on to resolve or reject.
+    if (audio.paused) play(armMusicRetry);
   };
-  audio.addEventListener('play', () => { pendingAutoStart = false; });
 
   /* ---------------- restore saved position ---------------- */
   audio.addEventListener('loadedmetadata', () => {
